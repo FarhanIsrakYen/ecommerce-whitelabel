@@ -1,0 +1,14 @@
+.buy-now { display: none; }
+.admin-login { max-width: 420px; margin: 8vh auto; }
+.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.bank-detail-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto; gap: .75rem; align-items: end; margin-bottom: .75rem; }
+.plan-editor { border: 1px solid #d9dee3; border-radius: .5rem; padding: 1rem; margin-bottom: 1rem; }
+.proof-link { max-width: 240px; display: inline-block; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.message-cell { white-space: normal; min-width: 280px; }
+.user-history-table { max-height: 320px; overflow: auto; }
+.user-support-list { max-height: 320px; overflow: auto; }
+textarea.form-control { min-height: 92px; }
+@media (max-width: 992px) {
+  .settings-grid { grid-template-columns: 1fr; }
+  .bank-detail-row { grid-template-columns: 1fr; }
+}

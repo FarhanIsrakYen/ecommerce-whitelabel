@@ -1,0 +1,6 @@
+node_modules
+dist
+backend/vendor
+backend/storage/logs/*.log
+vite.out.log
+vite.err.log
