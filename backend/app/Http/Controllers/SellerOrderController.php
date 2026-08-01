@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\ExpoPushNotificationService;
 use App\Services\SellerContextService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,9 +18,11 @@ class SellerOrderController extends Controller
     public function index(Request $request, SellerContextService $context): JsonResponse
     {
         $seller = $context->sellerFromRequest($request);
+        $includeDelivered = filter_var($request->query('include_delivered', false), FILTER_VALIDATE_BOOLEAN);
 
         return response()->json($seller->orders()
             ->with(['customer', 'items'])
+            ->when(!$includeDelivered, fn ($query) => $query->where('status', '!=', 'delivered'))
             ->when($request->query('source'), fn ($query, $source) => $query->where('source', $source))
             ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
             ->latest()
@@ -40,7 +43,7 @@ class SellerOrderController extends Controller
         abort_unless($order->seller_id === $seller->id, 404);
 
         $data = $request->validate([
-            'status' => ['required', Rule::in(['pending', 'confirmed', 'processing', 'completed', 'cancelled'])],
+            'status' => ['required', Rule::in(['pending_confirmation', 'confirmed_in_progress', 'ready_for_delivery', 'delivered', 'cancelled'])],
             'payment_status' => ['required', Rule::in(['unpaid', 'paid', 'refunded'])],
             'notes' => ['nullable', 'string'],
         ]);
@@ -64,6 +67,17 @@ class SellerOrderController extends Controller
         return response()->json($this->createOrderForSeller($request, $seller, 'storefront'), 201);
     }
 
+    public function showStorefrontOrder(string $domain, string $orderNumber, SellerContextService $context): JsonResponse
+    {
+        $seller = $context->sellerByDomain($domain);
+        $order = $seller->orders()
+            ->with(['customer', 'items'])
+            ->where('order_number', $orderNumber)
+            ->firstOrFail();
+
+        return response()->json($order);
+    }
+
     private function createOrderForSeller(Request $request, $seller, string $source): Order
     {
         $data = $request->validate([
@@ -81,7 +95,7 @@ class SellerOrderController extends Controller
             'shipping_address' => ['nullable', 'array'],
         ]);
 
-        return DB::transaction(function () use ($seller, $source, $data) {
+        $order = DB::transaction(function () use ($seller, $source, $data) {
             $customerData = $data['customer'];
             $customer = $this->resolveCustomer($seller->id, $customerData);
             $subtotal = 0;
@@ -119,7 +133,7 @@ class SellerOrderController extends Controller
                 'customer_id' => $customer->id,
                 'order_number' => 'ORD-'.now()->format('Ymd').'-'.Str::upper(Str::random(8)),
                 'source' => $source,
-                'status' => 'pending',
+                'status' => 'pending_confirmation',
                 'payment_status' => $data['payment_status'] ?? 'unpaid',
                 'subtotal' => $subtotal,
                 'discount' => $discount,
@@ -140,6 +154,10 @@ class SellerOrderController extends Controller
 
             return $order->load(['customer', 'items']);
         });
+
+        app(ExpoPushNotificationService::class)->sendOrderCreated($seller, $order);
+
+        return $order;
     }
 
     private function resolveCustomer(int $sellerId, array $data): Customer

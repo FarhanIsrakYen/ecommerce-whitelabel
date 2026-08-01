@@ -39,7 +39,7 @@ class AuthController extends Controller
         return response()->json([
             'token' => $this->issueToken($user->email, $user->role),
             'role' => $user->role,
-            'redirectTo' => $user->role === 'admin' ? '/admin/dashboard' : 'seller-dashboard',
+            'redirectTo' => $user->role === 'admin' ? '/admin/' : '/seller/',
             'user' => $user,
             'subscription' => $subscription,
         ]);
@@ -62,7 +62,7 @@ class AuthController extends Controller
         return response()->json([
             'token' => $this->issueToken($data['email'], 'admin'),
             'role' => 'admin',
-            'redirectTo' => '/admin/dashboard',
+            'redirectTo' => '/admin/',
         ]);
     }
 

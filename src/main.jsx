@@ -15,6 +15,15 @@ const templates = [
   { id: "nexus-electronics", name: "Nexus Electronics", tag: "Dark mode", image: "/templates/electronics.png", description: "Modern tech-focused layout with product specs, category grids, and launch-ready sections." }
 ];
 
+const sellerTemplates = [
+  { id: "ecom1", name: "Ecom 1", path: "/ecom1/noksha-ecommerce-demo/", description: "Noksha ecommerce storefront template." },
+  { id: "ecom2", name: "Ecom 2", path: "/ecom2/bd-ecommerce-demo/", description: "BD ecommerce storefront template." }
+];
+
+const categoryIcons = ["bi-bag", "bi-phone", "bi-laptop", "bi-watch", "bi-gift", "bi-house", "bi-cup-hot", "bi-gem", "bi-controller", "bi-tags"];
+
+const emptyCategory = { name: "", slug: "", asset_type: "image", image_url: "", imageData: "", imageName: "", icon: "bi-bag" };
+
 const heroImage = "https://lh3.googleusercontent.com/aida-public/AB6AXuBV0nD0bZgwgul3VyczK9OPPgD-2vwWoC767m1kqQ0ZcwNWs3bg2X6n9pG7AlXCFXvuKpX7dXsRUIUQgMg1O6Hk-tpxaqlhAU93zt7TDdEW1ld39ZP65UnnlK6YNWh1FDn23HoH3vEmn6YfTzJTe8CHHszfcrNMsBBg5r6beBiqvSHkLCZWLjfEbcf1nvmhqKK8-r4QYX81fxaoLDZ9T1Nwm-8aXkNiNbz6ww_W51jxIHxG6JPjGyNjUTdkWju9bAnPQJSckO91IA";
 const analyticsImage = "https://lh3.googleusercontent.com/aida-public/AB6AXuApXK74BA5q3gXk9kNLMJ1y8A-BtDtGQrjRhJed8yj8SNY7SvbrjTv6EwosJP07DmeJHYTYz5C17wvsopSFugCxESLDZaKcUZ9RjpMOCwA5x3Z2mlY0CMfb6Bu6yx7Qk8M8PqNMDVp7Qm-sEewNWnMfU4-7OICpQJZwDiYa6tBGwGCxKLycbXBkOylCaCeJd3esaPwHsXIeQLG-1xIKm6kkxxYvEqH767BhH3TCJpq0X3X2SO3XVidGScP0J5bOZHJrn_MpMJKRLQ";
 const supportImage = "https://lh3.googleusercontent.com/aida-public/AB6AXuD2RXQjZIyVji35XtG8tvHct2UKcgrVyrGoo61xHArWnBKYKxX1uWfp5Zz_RofD-4uLpvZCKzvTYgfjuifKYkpRZS67PxMQliW9knN7FF_WCOpwGcabdVNGPKTEGURlS7HPji5LiOy2cm8tex6Xy_8_XG1nG4e6fntKQ89WXt64FQF07k9AKg9qqkwEsGagw8f6NH1gvvSalV4vV-UBZZEp6zuKKDzYgBBk0ZUbHG0dngCLpJukwQR5cQlddc7BWRZptCoyVxopgw";
@@ -286,13 +295,13 @@ function Login({ go, successMessage }) {
       const result = await api("/api/auth/login", { method: "POST", body: JSON.stringify(form) });
       if (result.role === "admin") {
         localStorage.setItem("adminToken", result.token);
-        window.location.href = result.redirectTo || "/admin/dashboard";
+        window.location.href = result.redirectTo || "/admin/";
         return;
       }
 
       localStorage.setItem("sellerToken", result.token);
       localStorage.removeItem("userToken");
-      go("seller-dashboard");
+      window.location.href = result.redirectTo || "/seller/";
     } catch (err) {
       setError(err.message);
     }
@@ -317,19 +326,480 @@ function Login({ go, successMessage }) {
 
 function SellerDashboard({ go }) {
   const [dashboard, setDashboard] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [notifications, setNotifications] = useState({ unreadCount: 0, notifications: [] });
+  const [section, setSection] = useState("dashboard");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState(false);
+  const [storeForm, setStoreForm] = useState({
+    domain: "",
+    template: "ecom1",
+    store_name: "",
+    store_description: "",
+    logo_url: "",
+    logoImageData: "",
+    logoImageName: "",
+    banner_url: "",
+    bannerImageData: "",
+    bannerImageName: "",
+    categories: [{ ...emptyCategory }]
+  });
+  const [productForm, setProductForm] = useState({ name: "", slug: "", price: "", stock: "", sku: "", image_url: "", imageData: "", imageName: "", active: true });
+  const [customerForm, setCustomerForm] = useState({ name: "", email: "", phone: "", address: "" });
+  const [posForm, setPosForm] = useState({ customerName: "", customerPhone: "", customerEmail: "", productId: "", quantity: "1", discount: "0", tax: "0", paymentStatus: "paid" });
+  const token = localStorage.getItem("sellerToken") || localStorage.getItem("userToken") || "";
+
+  const sellerApi = (path, options = {}) => api(path, { ...options, headers: { authorization: `Bearer ${token}`, ...(options.headers || {}) } });
+  const activeOrders = orders.filter((order) => order.status !== "delivered");
+  const activeProducts = products.filter((product) => product.active);
+  const selectedProduct = activeProducts.find((product) => String(product.id) === String(posForm.productId));
+  const planLimit = dashboard?.limits?.productLimit ?? null;
+  const productsUsed = dashboard?.limits?.productsUsed ?? products.length;
+  const productLimitText = planLimit === null ? "Unlimited" : `${productsUsed}/${planLimit}`;
+
   useEffect(() => {
-    api("/api/seller/dashboard", { headers: { authorization: `Bearer ${localStorage.getItem("sellerToken") || localStorage.getItem("userToken") || ""}` } }).then(setDashboard).catch((err) => setError(err.message));
+    if (!token) {
+      go("login");
+      return;
+    }
+
+    loadSellerData()
+      .catch((err) => {
+        if (err.message === "Unauthorized.") {
+          localStorage.removeItem("sellerToken");
+          localStorage.removeItem("userToken");
+          go("login");
+          return;
+        }
+        setError(err.message);
+      })
+      .finally(() => setLoading(false));
   }, []);
+
+  async function loadSellerData() {
+    const [dashboardPayload, ordersPayload, productsPayload, customersPayload, notificationPayload] = await Promise.all([
+      sellerApi("/api/seller/dashboard"),
+      sellerApi("/api/seller/orders"),
+      sellerApi("/api/seller/products"),
+      sellerApi("/api/seller/customers"),
+      sellerApi("/api/seller/notifications")
+    ]);
+    setDashboard(dashboardPayload);
+    setOrders(ordersPayload || []);
+    setProducts(productsPayload || []);
+    setCustomers(customersPayload || []);
+    setNotifications(notificationPayload || { unreadCount: 0, notifications: [] });
+    setStoreForm({
+      domain: dashboardPayload?.seller?.domain || "",
+      template: ["ecom1", "ecom2"].includes(dashboardPayload?.seller?.template) ? dashboardPayload.seller.template : "ecom1",
+      store_name: dashboardPayload?.seller?.store_name || dashboardPayload?.seller?.name || "",
+      store_description: dashboardPayload?.seller?.store_description || "",
+      logo_url: dashboardPayload?.seller?.logo_url || "",
+      logoImageData: "",
+      logoImageName: "",
+      banner_url: dashboardPayload?.seller?.banner_url || "",
+      bannerImageData: "",
+      bannerImageName: "",
+      categories: dashboardPayload?.seller?.categories?.length ? dashboardPayload.seller.categories.map((category) => ({ ...emptyCategory, ...category })) : [{ ...emptyCategory }]
+    });
+  }
+
+  async function runAction(action, success) {
+    setWorking(true);
+    setError("");
+    setNotice("");
+    try {
+      await action();
+      await loadSellerData();
+      if (success) setNotice(success);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function updateOrder(order, status) {
+    await runAction(() => sellerApi(`/api/seller/orders/${order.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ status, payment_status: order.payment_status || "unpaid", notes: order.notes || "" })
+    }), "Order status updated.");
+  }
+
+  async function saveStore(event) {
+    event.preventDefault();
+    await runAction(() => sellerApi("/api/seller/store", {
+      method: "PUT",
+      body: JSON.stringify({
+        ...storeForm,
+        categories: storeForm.categories.filter((category) => category.name.trim()).map((category) => ({
+          ...category,
+          slug: category.slug || slugify(category.name)
+        }))
+      })
+    }), "Store profile saved.");
+  }
+
+  async function handleStoreImage(field, file) {
+    const data = file ? await fileToDataUrl(file) : "";
+    setStoreForm((current) => ({ ...current, [`${field}ImageData`]: data, [`${field}ImageName`]: file?.name || "" }));
+  }
+
+  async function handleCategoryImage(index, file) {
+    const data = file ? await fileToDataUrl(file) : "";
+    setStoreForm((current) => ({
+      ...current,
+      categories: current.categories.map((category, categoryIndex) => categoryIndex === index ? { ...category, imageData: data, imageName: file?.name || "" } : category)
+    }));
+  }
+
+  function updateCategory(index, field, value) {
+    setStoreForm((current) => ({
+      ...current,
+      categories: current.categories.map((category, categoryIndex) => categoryIndex === index ? { ...category, [field]: value } : category)
+    }));
+  }
+
+  function addCategory() {
+    setStoreForm((current) => ({ ...current, categories: [...current.categories, { ...emptyCategory }] }));
+  }
+
+  function removeCategory(index) {
+    setStoreForm((current) => ({ ...current, categories: current.categories.filter((_, categoryIndex) => categoryIndex !== index) }));
+  }
+
+  async function handleProductImage(file) {
+    const data = file ? await fileToDataUrl(file) : "";
+    setProductForm((current) => ({ ...current, imageData: data, imageName: file?.name || "" }));
+  }
+
+  async function createProduct(event) {
+    event.preventDefault();
+    await runAction(() => sellerApi("/api/seller/products", {
+      method: "POST",
+      body: JSON.stringify({
+        ...productForm,
+        slug: productForm.slug || slugify(productForm.name),
+        price: Number(productForm.price || 0),
+        compare_at_price: null,
+        stock: Number(productForm.stock || 0),
+        image_url: productForm.image_url || null,
+        imageData: productForm.imageData || null,
+        imageName: productForm.imageName || null,
+        active: Boolean(productForm.active)
+      })
+    }), "Product created.");
+    setProductForm({ name: "", slug: "", price: "", stock: "", sku: "", image_url: "", imageData: "", imageName: "", active: true });
+  }
+
+  async function createCustomer(event) {
+    event.preventDefault();
+    await runAction(() => sellerApi("/api/seller/customers", {
+      method: "POST",
+      body: JSON.stringify({
+        name: customerForm.name,
+        email: customerForm.email || null,
+        phone: customerForm.phone || null,
+        address: customerForm.address || null
+      })
+    }), "Customer created.");
+    setCustomerForm({ name: "", email: "", phone: "", address: "" });
+  }
+
+  async function createPosOrder(event) {
+    event.preventDefault();
+    if (!selectedProduct) {
+      setError("Select a product for the POS order.");
+      return;
+    }
+    await runAction(() => sellerApi("/api/seller/pos/orders", {
+      method: "POST",
+      body: JSON.stringify({
+        customer: {
+          name: posForm.customerName || "Walk-in customer",
+          email: posForm.customerEmail || null,
+          phone: posForm.customerPhone || null
+        },
+        items: [{ product_id: selectedProduct.id, quantity: Number(posForm.quantity || 1) }],
+        discount: Number(posForm.discount || 0),
+        tax: Number(posForm.tax || 0),
+        payment_status: posForm.paymentStatus,
+        notes: "Created from seller dashboard POS."
+      })
+    }), "POS order created.");
+    setPosForm({ customerName: "", customerPhone: "", customerEmail: "", productId: "", quantity: "1", discount: "0", tax: "0", paymentStatus: "paid" });
+  }
+
+  async function markNotificationsRead() {
+    await runAction(() => sellerApi("/api/seller/notifications/read-all", { method: "PATCH", body: JSON.stringify({}) }), "Notifications marked as read.");
+  }
+
   const active = dashboard?.payments?.find((payment) => payment.status === "approved");
-  const plan = dashboard?.plans?.find((item) => item.id === active?.planId);
+  const plan = dashboard?.plan;
+  const stats = dashboard?.stats || {};
+  const posTotal = selectedProduct ? Math.max(0, Number(selectedProduct.price || 0) * Number(posForm.quantity || 1) - Number(posForm.discount || 0) + Number(posForm.tax || 0)) : 0;
+  const menu = [
+    ["dashboard", "space_dashboard", "Dashboard"],
+    ["orders", "receipt_long", "Orders"],
+    ["products", "inventory_2", "Products"],
+    ["pos", "point_of_sale", "POS"],
+    ["customers", "groups", "Customers"],
+    ["store", "storefront", "Store Profile"],
+    ["notifications", "notifications", "Notifications"]
+  ];
+
   return (
-    <main className="user-dashboard">
-      <header className="dashboard-top"><button className="brand" onClick={() => go("home")}>Powerhouse E-com</button><button className="secondary compact" onClick={() => { localStorage.removeItem("sellerToken"); localStorage.removeItem("userToken"); go("login"); }}>Logout</button></header>
-      <section className="container dashboard-grid">
-        {error ? <div className="proof-error">{error}</div> : <><article className="dashboard-panel wide-panel"><span className="eyebrow">Seller Dashboard</span><h1>{dashboard?.user?.name || "Loading..."}</h1><p>Your approved subscription and payment history are available here.</p></article><article className="dashboard-panel"><h2>{plan?.name || "Active Plan"}</h2><p>Subscription status</p><strong className="status-pill approved">{active?.status || "loading"}</strong></article><article className="dashboard-panel"><h2>{active?.method || "Payment"}</h2><p>Last confirmation</p><strong>{active?.transactionId || "Cloudflare proof uploaded"}</strong></article><article className="dashboard-panel wide-panel"><h2>Payment History</h2><div className="history-list">{dashboard?.payments?.map((payment) => <p key={payment.id}><span>{payment.planId} via {payment.method}</span><strong className={`status-pill ${payment.status}`}>{payment.status}</strong></p>)}</div></article></>}
+    <main className="seller-console">
+      <aside className="seller-menu">
+        <button className="seller-brand" onClick={() => setSection("dashboard")}>Powerhouse</button>
+        <div className="seller-menu-list">
+          {menu.map(([key, icon, label]) => (
+            <button key={key} className={`seller-menu-link ${section === key ? "active" : ""}`} onClick={() => setSection(key)}>
+              <Icon>{icon}</Icon><span>{label}</span>{key === "notifications" && notifications.unreadCount > 0 && <b>{notifications.unreadCount}</b>}
+            </button>
+          ))}
+        </div>
+      </aside>
+      <section className="seller-page">
+        <nav className="seller-navbar">
+          <div>
+            <h4>{menu.find(([key]) => key === section)?.[2] || "Dashboard"}</h4>
+            <span>{dashboard?.seller?.domain ? `${dashboard.seller.domain}.powerhouse` : "Seller workspace"}</span>
+          </div>
+          <button className="seller-logout" onClick={() => { localStorage.removeItem("sellerToken"); localStorage.removeItem("userToken"); go("login"); }}>Logout</button>
+        </nav>
+
+        <div className="seller-content">
+          {error && <div className="seller-alert danger">{error}</div>}
+          {notice && <div className="seller-alert success">{notice}</div>}
+          {loading ? <div className="seller-card seller-loading">Loading seller dashboard...</div> : <>
+            {section === "dashboard" && <div className="seller-stack">
+              <div className="seller-hero-card">
+                <div className="seller-avatar">{(dashboard?.seller?.name || "Seller").split(" ").map((part) => part[0]).join("").slice(0, 2)}</div>
+                <div>
+                  <span className="seller-eyebrow">Seller Profile</span>
+                  <h1>{dashboard?.seller?.name}</h1>
+                  <p>{dashboard?.seller?.email} · {dashboard?.seller?.template} template</p>
+                </div>
+                <div className="seller-plan-chip">{plan?.name || "No active plan"}</div>
+              </div>
+              <div className="seller-stats-grid">
+                <SellerStat icon="receipt_long" label="Orders" value={stats.orders || 0} />
+                <SellerStat icon="pending_actions" label="Pending" value={stats.pendingOrders || 0} />
+                <SellerStat icon="inventory_2" label="Products" value={stats.products || 0} />
+                <SellerStat icon="groups" label="Customers" value={stats.customers || 0} />
+              </div>
+              <div className="seller-grid two">
+                <SellerTable title="Recent Orders" headers={["Order", "Customer", "Total", "Status"]} rows={activeOrders.slice(0, 6).map((order) => [order.order_number, order.customer?.name || "Walk-in", money(order.total), <StatusBadge status={order.status} />])} empty="No active orders." />
+                <div className="seller-card">
+                  <h5>Plan Capacity</h5>
+                  <div className="seller-capacity"><strong>{productLimitText}</strong><span>Products used</span></div>
+                  <p className="seller-muted">Product creation is enforced by your active subscription plan.</p>
+                </div>
+              </div>
+            </div>}
+
+            {section === "orders" && <SellerTable title="Active Orders" headers={["Order", "Customer", "Source", "Total", "Status", "Actions"]} rows={activeOrders.map((order) => [
+              order.order_number,
+              order.customer?.name || "Walk-in",
+              order.source,
+              money(order.total),
+              <StatusBadge status={order.status} />,
+              <div className="seller-actions">{["pending_confirmation", "confirmed_in_progress", "ready_for_delivery", "delivered"].filter((status) => status !== order.status).map((status) => <button key={status} disabled={working} onClick={() => updateOrder(order, status)}>{statusLabel(status)}</button>)}</div>
+            ])} empty="Delivered orders are hidden from this dashboard queue." />}
+
+            {section === "products" && <div className="seller-grid two">
+              <form className="seller-card seller-form" onSubmit={createProduct}>
+                <h5>Create Product</h5>
+                <input required placeholder="Product name" value={productForm.name} onChange={(event) => setProductForm({ ...productForm, name: event.target.value, slug: productForm.slug || slugify(event.target.value) })} />
+                <input required placeholder="Slug" value={productForm.slug} onChange={(event) => setProductForm({ ...productForm, slug: event.target.value })} />
+                <div className="seller-form-row"><input required type="number" min="0" placeholder="Price" value={productForm.price} onChange={(event) => setProductForm({ ...productForm, price: event.target.value })} /><input required type="number" min="0" placeholder="Stock" value={productForm.stock} onChange={(event) => setProductForm({ ...productForm, stock: event.target.value })} /></div>
+                <input placeholder="SKU" value={productForm.sku} onChange={(event) => setProductForm({ ...productForm, sku: event.target.value })} />
+                <input placeholder="Image URL" value={productForm.image_url} onChange={(event) => setProductForm({ ...productForm, image_url: event.target.value })} />
+                <label className="seller-upload">
+                  <span><Icon>cloud_upload</Icon> Upload product image</span>
+                  <input type="file" accept="image/*" onChange={(event) => handleProductImage(event.target.files?.[0] || null)} />
+                </label>
+                {(productForm.imageData || productForm.image_url) && <div className="seller-image-preview"><img src={productForm.imageData || productForm.image_url} alt="Product preview" /><small>{productForm.imageName || "Image URL preview"}</small></div>}
+                <label className="seller-check"><input type="checkbox" checked={productForm.active} onChange={(event) => setProductForm({ ...productForm, active: event.target.checked })} /> Active product</label>
+                <button className="seller-primary" disabled={working || (planLimit !== null && productsUsed >= planLimit)}>Create Product</button>
+              </form>
+              <SellerTable title={`Products (${productLimitText})`} headers={["Name", "SKU", "Price", "Stock"]} rows={products.map((product) => [product.name, product.sku || product.slug, money(product.price), product.stock])} empty="No products yet." />
+            </div>}
+
+            {section === "pos" && <div className="seller-grid two">
+              <form className="seller-card seller-form" onSubmit={createPosOrder}>
+                <h5>Point of Sale</h5>
+                <input placeholder="Customer name" value={posForm.customerName} onChange={(event) => setPosForm({ ...posForm, customerName: event.target.value })} />
+                <div className="seller-form-row"><input placeholder="Phone" value={posForm.customerPhone} onChange={(event) => setPosForm({ ...posForm, customerPhone: event.target.value })} /><input placeholder="Email" value={posForm.customerEmail} onChange={(event) => setPosForm({ ...posForm, customerEmail: event.target.value })} /></div>
+                <select required value={posForm.productId} onChange={(event) => setPosForm({ ...posForm, productId: event.target.value })}><option value="">Select product</option>{activeProducts.map((product) => <option key={product.id} value={product.id}>{product.name} - {money(product.price)}</option>)}</select>
+                <div className="seller-form-row"><input required type="number" min="1" placeholder="Quantity" value={posForm.quantity} onChange={(event) => setPosForm({ ...posForm, quantity: event.target.value })} /><input type="number" min="0" placeholder="Discount" value={posForm.discount} onChange={(event) => setPosForm({ ...posForm, discount: event.target.value })} /></div>
+                <div className="seller-form-row"><input type="number" min="0" placeholder="Tax" value={posForm.tax} onChange={(event) => setPosForm({ ...posForm, tax: event.target.value })} /><select value={posForm.paymentStatus} onChange={(event) => setPosForm({ ...posForm, paymentStatus: event.target.value })}><option value="paid">Paid</option><option value="unpaid">Unpaid</option></select></div>
+                <div className="seller-total"><span>Total</span><strong>{money(posTotal)}</strong></div>
+                <button className="seller-primary" disabled={working}>Create POS Order</button>
+              </form>
+              <SellerTable title="Available Products" headers={["Product", "Stock", "Price"]} rows={activeProducts.map((product) => [product.name, product.stock, money(product.price)])} empty="Create an active product before using POS." />
+            </div>}
+
+            {section === "customers" && <div className="seller-grid two">
+              <form className="seller-card seller-form" onSubmit={createCustomer}>
+                <h5>Add Customer</h5>
+                <input required placeholder="Name" value={customerForm.name} onChange={(event) => setCustomerForm({ ...customerForm, name: event.target.value })} />
+                <input placeholder="Email" value={customerForm.email} onChange={(event) => setCustomerForm({ ...customerForm, email: event.target.value })} />
+                <input placeholder="Phone" value={customerForm.phone} onChange={(event) => setCustomerForm({ ...customerForm, phone: event.target.value })} />
+                <textarea placeholder="Address" value={customerForm.address} onChange={(event) => setCustomerForm({ ...customerForm, address: event.target.value })} />
+                <button className="seller-primary" disabled={working}>Add Customer</button>
+              </form>
+              <SellerTable title="Customers" headers={["Name", "Contact", "Orders"]} rows={customers.map((customer) => [customer.name, customer.phone || customer.email || "No contact", customer.orders_count || 0])} empty="No customers yet." />
+            </div>}
+
+            {section === "store" && <div className="seller-stack">
+              <form className="seller-form" onSubmit={saveStore}>
+                <div className="seller-grid two">
+                  <div className="seller-card">
+                    <h5>Seller Profile</h5>
+                    <div className="seller-form">
+                      <input required placeholder="Subdomain" value={storeForm.domain} onChange={(event) => setStoreForm({ ...storeForm, domain: slugify(event.target.value) })} />
+                      <input placeholder="Store name" value={storeForm.store_name} onChange={(event) => setStoreForm({ ...storeForm, store_name: event.target.value })} />
+                      <textarea placeholder="Store description" value={storeForm.store_description} onChange={(event) => setStoreForm({ ...storeForm, store_description: event.target.value })} />
+                      <input placeholder="Logo image URL" value={storeForm.logo_url} onChange={(event) => setStoreForm({ ...storeForm, logo_url: event.target.value })} />
+                      <label className="seller-upload">
+                        <span><Icon>cloud_upload</Icon> Upload logo</span>
+                        <input type="file" accept="image/*" onChange={(event) => handleStoreImage("logo", event.target.files?.[0] || null)} />
+                      </label>
+                      <input placeholder="Banner image URL" value={storeForm.banner_url} onChange={(event) => setStoreForm({ ...storeForm, banner_url: event.target.value })} />
+                      <label className="seller-upload">
+                        <span><Icon>cloud_upload</Icon> Upload banner</span>
+                        <input type="file" accept="image/*" onChange={(event) => handleStoreImage("banner", event.target.files?.[0] || null)} />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="seller-card">
+                    <h5>Ecommerce Template</h5>
+                    <div className="seller-template-list">
+                      {sellerTemplates.map((template) => (
+                        <label className={`seller-template-option ${storeForm.template === template.id ? "active" : ""}`} key={template.id}>
+                          <input type="radio" name="seller-template" checked={storeForm.template === template.id} onChange={() => setStoreForm({ ...storeForm, template: template.id })} />
+                          <span><strong>{template.name}</strong><small>{template.description}</small></span>
+                          <button type="button" className="seller-outline" onClick={() => window.open(template.path, "_blank", "noopener,noreferrer")}>Preview</button>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="seller-domain">{storeForm.domain || "not-set"}</div>
+                  </div>
+                </div>
+
+                <div className="seller-card">
+                  <div className="seller-card-head">
+                    <h5>Categories</h5>
+                    <button type="button" className="seller-outline" onClick={addCategory}>Add category</button>
+                  </div>
+                  <div className="seller-category-list">
+                    {storeForm.categories.map((category, index) => (
+                      <div className="seller-category-row" key={index}>
+                        <div className="seller-form-row">
+                          <input placeholder="Category name" value={category.name} onChange={(event) => updateCategory(index, "name", event.target.value)} />
+                          <input placeholder="Category slug" value={category.slug} onChange={(event) => updateCategory(index, "slug", slugify(event.target.value))} />
+                        </div>
+                        <div className="seller-form-row">
+                          <select value={category.asset_type} onChange={(event) => updateCategory(index, "asset_type", event.target.value)}>
+                            <option value="image">Use image</option>
+                            <option value="icon">Use Bootstrap icon</option>
+                          </select>
+                          {category.asset_type === "icon" ? (
+                            <select value={category.icon} onChange={(event) => updateCategory(index, "icon", event.target.value)}>
+                              {categoryIcons.map((icon) => <option key={icon} value={icon}>{icon}</option>)}
+                            </select>
+                          ) : (
+                            <input placeholder="Category image URL" value={category.image_url || ""} onChange={(event) => updateCategory(index, "image_url", event.target.value)} />
+                          )}
+                        </div>
+                        {category.asset_type === "image" ? (
+                          <label className="seller-upload">
+                            <span><Icon>cloud_upload</Icon> Upload category image</span>
+                            <input type="file" accept="image/*" onChange={(event) => handleCategoryImage(index, event.target.files?.[0] || null)} />
+                          </label>
+                        ) : (
+                          <div className="seller-icon-preview"><i className={`bi ${category.icon}`} aria-hidden="true" /><span>{category.icon}</span></div>
+                        )}
+                        {(category.imageData || category.image_url) && category.asset_type === "image" && <div className="seller-image-preview"><img src={category.imageData || category.image_url} alt={`${category.name || "Category"} preview`} /><small>{category.imageName || "Image URL preview"}</small></div>}
+                        {storeForm.categories.length > 1 && <button type="button" className="seller-outline" onClick={() => removeCategory(index)}>Remove</button>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="seller-grid two">
+                  <div className="seller-card">
+                    <h5>Image Preview</h5>
+                    <div className="seller-store-preview">
+                      <div className="seller-store-banner">{(storeForm.bannerImageData || storeForm.banner_url) ? <img src={storeForm.bannerImageData || storeForm.banner_url} alt="Store banner preview" /> : <span>Banner</span>}</div>
+                      <div className="seller-store-logo">{(storeForm.logoImageData || storeForm.logo_url) ? <img src={storeForm.logoImageData || storeForm.logo_url} alt="Store logo preview" /> : <Icon>storefront</Icon>}</div>
+                      <strong>{storeForm.store_name || dashboard?.seller?.name || "Store name"}</strong>
+                      <p className="seller-muted">{storeForm.store_description || "Store description"}</p>
+                    </div>
+                  </div>
+                  <div className="seller-card">
+                    <h5>Selected Template</h5>
+                    <p className="seller-muted">{sellerTemplates.find((template) => template.id === storeForm.template)?.description}</p>
+                    <button type="button" className="seller-outline" onClick={() => window.open(sellerTemplates.find((template) => template.id === storeForm.template)?.path, "_blank", "noopener,noreferrer")}>Preview selected template</button>
+                  </div>
+                </div>
+
+                <button className="seller-primary seller-save-profile" disabled={working}>Save Store Profile</button>
+              </form>
+            </div>}
+
+            {section === "notifications" && <div className="seller-card">
+              <div className="seller-card-head"><h5>Notifications</h5><button className="seller-outline" onClick={markNotificationsRead} disabled={working}>Mark all read</button></div>
+              <div className="seller-notifications">{notifications.notifications?.length ? notifications.notifications.map((notification) => <div key={notification.id}><Icon>{notification.read_at ? "notifications_none" : "notifications_active"}</Icon><span><strong>{notification.title}</strong><small>{notification.body}</small></span></div>) : <p className="seller-muted">No notifications yet.</p>}</div>
+            </div>}
+          </>}
+        </div>
       </section>
     </main>
+  );
+}
+
+function slugify(value) {
+  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function statusLabel(status) {
+  return ({
+    pending_confirmation: "Pending confirmation",
+    confirmed_in_progress: "Confirmed & in-progress",
+    ready_for_delivery: "Ready for delivery",
+    delivered: "Delivered",
+    cancelled: "Cancelled"
+  })[status] || status;
+}
+
+function StatusBadge({ status }) {
+  const type = status === "delivered" ? "success" : status === "cancelled" ? "danger" : status === "ready_for_delivery" ? "info" : status === "confirmed_in_progress" ? "primary" : "warning";
+  return <span className={`seller-badge ${type}`}>{statusLabel(status)}</span>;
+}
+
+function SellerStat({ icon, label, value }) {
+  return <div className="seller-stat"><div><Icon>{icon}</Icon></div><span>{label}</span><strong>{value}</strong></div>;
+}
+
+function SellerTable({ title, headers, rows, empty }) {
+  return (
+    <div className="seller-card">
+      <h5>{title}</h5>
+      <div className="seller-table-wrap">
+        <table className="seller-table">
+          <thead><tr>{headers.map((header) => <th key={header}>{header}</th>)}</tr></thead>
+          <tbody>{rows.length ? rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>) : <tr><td colSpan={headers.length} className="seller-empty">{empty}</td></tr>}</tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

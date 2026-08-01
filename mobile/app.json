@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Seller Console",
+    "slug": "ecom-whitelabel-seller",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "sellerconsole",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ecomwhitelabel.seller"
+    },
+    "android": {
+      "package": "com.ecomwhitelabel.seller",
+      "adaptiveIcon": {
+        "backgroundColor": "#0f172a"
+      }
+    },
+    "plugins": [
+      "expo-notifications"
+    ],
+    "extra": {
+      "apiBaseUrl": "http://127.0.0.1:8000/api",
+      "eas": {
+        "projectId": ""
+      }
+    }
+  }
+}

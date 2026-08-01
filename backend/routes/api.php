@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConfigController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\SellerCustomerController;
+use App\Http\Controllers\SellerDeviceTokenController;
 use App\Http\Controllers\SellerNotificationController;
 use App\Http\Controllers\SellerOrderController;
 use App\Http\Controllers\SellerStoreController;
@@ -21,6 +22,7 @@ Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/admin/login', [AuthController::class, 'adminLogin']);
 Route::get('/storefront/{domain}', [StorefrontController::class, 'show']);
 Route::post('/storefront/{domain}/orders', [SellerOrderController::class, 'createStorefrontOrder']);
+Route::get('/storefront/{domain}/orders/{orderNumber}', [SellerOrderController::class, 'showStorefrontOrder']);
 
 Route::get('/admin/payments/{payment}/approve', [PaymentController::class, 'approveFromTelegram']);
 Route::get('/admin/payments/{payment}/reject', [PaymentController::class, 'rejectFromTelegram']);
@@ -29,6 +31,8 @@ Route::middleware('api.token:seller')->group(function () {
     Route::get('/seller/dashboard', [SellerStoreController::class, 'dashboard']);
     Route::get('/user/dashboard', [SellerStoreController::class, 'dashboard']);
     Route::put('/seller/store', [SellerStoreController::class, 'updateSettings']);
+    Route::get('/seller/store/content-settings', [SellerStoreController::class, 'contentSettings']);
+    Route::put('/seller/store/content-settings', [SellerStoreController::class, 'updateContentSettings']);
     Route::get('/seller/products', [SellerStoreController::class, 'products']);
     Route::post('/seller/products', [SellerStoreController::class, 'createProduct']);
     Route::put('/seller/products/{product}', [SellerStoreController::class, 'updateProduct']);
@@ -42,6 +46,8 @@ Route::middleware('api.token:seller')->group(function () {
     Route::get('/seller/orders/{order}', [SellerOrderController::class, 'show']);
     Route::put('/seller/orders/{order}', [SellerOrderController::class, 'update']);
     Route::post('/seller/pos/orders', [SellerOrderController::class, 'createPosOrder']);
+    Route::post('/seller/device-tokens', [SellerDeviceTokenController::class, 'store']);
+    Route::delete('/seller/device-tokens', [SellerDeviceTokenController::class, 'destroy']);
     Route::get('/seller/notifications', [SellerNotificationController::class, 'index']);
     Route::patch('/seller/notifications/read-all', [SellerNotificationController::class, 'markAllRead']);
     Route::patch('/seller/notifications/{notification}/read', [SellerNotificationController::class, 'markRead']);

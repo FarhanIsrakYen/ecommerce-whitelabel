@@ -12,6 +12,7 @@ class Product extends Model
         'name',
         'slug',
         'description',
+        'category_slug',
         'price',
         'compare_at_price',
         'sku',
