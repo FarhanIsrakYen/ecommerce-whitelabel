@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Noksha - Bangladesh-focused ecommerce homepage demo">
+  <title>Noksha — Ecommerce Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div class="top-strip py-2">
+    <div class="container d-flex flex-wrap justify-content-between gap-2 small">
+      <div><i class="bi bi-truck me-1"></i> Free delivery inside Dhaka on orders over ৳1,500</div>
+      <div class="d-flex gap-3">
+        <a href="track-order.html">Track Order</a>
+        <a href="faq.html">Help Center</a>
+        <button class="btn-reset" id="langToggle">বাংলা</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="sticky-top bg-white shadow-sm">
+    <nav class="navbar navbar-expand-lg py-3">
+      <div class="container gap-3">
+        <a class="navbar-brand fw-bold fs-3" href="index.html"><span>Nok</span>sha</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"><span class="navbar-toggler-icon"></span></button>
+        <div class="collapse navbar-collapse" id="mainNav">
+          <form class="search-wrap mx-lg-auto my-3 my-lg-0" id="searchForm" role="search">
+            <i class="bi bi-search"></i>
+            <input id="searchInput" class="form-control" type="search" placeholder="Search for products, brands and categories">
+            <button class="btn btn-brand" type="submit">Search</button>
+          </form>
+          <div class="d-flex align-items-center gap-2 ms-lg-3">
+            <button class="icon-btn" data-bs-toggle="modal" data-bs-target="#orderTrackModal" aria-label="Track order"><i class="bi bi-receipt"></i><span class="d-none d-xl-inline">Track Order</span></button>
+            <button class="icon-btn" data-bs-toggle="modal" data-bs-target="#loginModal" aria-label="Account"><i class="bi bi-person"></i><span class="d-none d-xl-inline">Account</span></button>
+            <button class="icon-btn position-relative" data-bs-toggle="offcanvas" data-bs-target="#wishlistCanvas" aria-label="Wishlist"><i class="bi bi-heart"></i><span class="badge-counter" id="wishlistCount">0</span></button>
+            <button class="icon-btn position-relative" data-bs-toggle="offcanvas" data-bs-target="#cartCanvas" aria-label="Cart"><i class="bi bi-bag"></i><span class="badge-counter" id="cartCount">0</span></button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero-section hero-fullbleed">
+      <div id="heroCarousel" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="5000">
+        <div class="carousel-indicators modern-indicators">
+          <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"></button>
+          <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="1" aria-label="Slide 2"></button>
+          <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="2" aria-label="Slide 3"></button>
+        </div>
+        <div class="carousel-inner">
+          <div class="carousel-item active">
+            <div class="hero-slide hero-slide-one">
+              <div class="hero-overlay"></div>
+              <div class="container hero-content">
+                <div class="hero-copy col-lg-6">
+                  <span class="hero-kicker">SMART LIVING, MADE LOCAL</span>
+                  <h1>Everything you need, delivered across Bangladesh.</h1>
+                  <p>Discover trusted electronics, lifestyle essentials and everyday favourites in one modern shopping experience.</p>
+                  <div class="d-flex flex-wrap gap-3"><a href="shop.html" class="btn btn-light btn-lg rounded-pill px-4">Explore products</a><a href="#products" class="btn btn-outline-light btn-lg rounded-pill px-4">See trending</a></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="carousel-item">
+            <div class="hero-slide hero-slide-two">
+              <div class="hero-overlay"></div>
+              <div class="container hero-content">
+                <div class="hero-copy col-lg-6">
+                  <span class="hero-kicker">ROOTED IN BANGLADESH</span>
+                  <h2>Modern style inspired by local craftsmanship.</h2>
+                  <p>From timeless Jamdani to contemporary Panjabi collections, celebrate fashion with a distinctly Bangladeshi identity.</p>
+                  <a href="shop.html" class="btn btn-light btn-lg rounded-pill px-4">Shop fashion</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="carousel-item">
+            <div class="hero-slide hero-slide-three">
+              <div class="hero-overlay"></div>
+              <div class="container hero-content">
+                <div class="hero-copy col-lg-6">
+                  <span class="hero-kicker">SIMPLE & SECURE ORDERING</span>
+                  <h2>Order now. Pay your way.</h2>
+                  <p>Choose cash on delivery or submit your bKash/Nagad transaction ID for manual verification—without any payment gateway.</p>
+                  <a href="shop.html" class="btn btn-light btn-lg rounded-pill px-4">Start shopping</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="carousel-control-prev hero-control" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span><span class="visually-hidden">Previous</span></button>
+        <button class="carousel-control-next hero-control" type="button" data-bs-target="#heroCarousel" data-bs-slide="next"><span class="carousel-control-next-icon"></span><span class="visually-hidden">Next</span></button>
+      </div>
+    </section>
+
+    <section class="category-showcase py-4" aria-label="Shop by category">
+      <div class="container">
+        <div class="d-flex justify-content-between align-items-end mb-3">
+          <div><span class="eyebrow text-brand">DISCOVER</span><h2 class="h4 fw-bold mb-0">Shop by category</h2></div>
+          <a href="shop.html" class="small fw-semibold text-dark text-decoration-none">View all <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="category-nav category-card-row d-flex gap-3 overflow-auto pb-2">
+          <button class="category-pill category-card active" data-category="all"><i class="bi bi-grid"></i><span>All</span></button>
+          <button class="category-pill category-card" data-category="electronics"><i class="bi bi-phone"></i><span>Electronics</span></button>
+          <button class="category-pill category-card" data-category="fashion"><i class="bi bi-handbag"></i><span>Fashion</span></button>
+          <button class="category-pill category-card" data-category="grocery"><i class="bi bi-basket"></i><span>Grocery</span></button>
+          <button class="category-pill category-card" data-category="beauty"><i class="bi bi-stars"></i><span>Beauty</span></button>
+          <button class="category-pill category-card" data-category="home"><i class="bi bi-lamp"></i><span>Home & Living</span></button>
+          <button class="category-pill category-card" data-category="books"><i class="bi bi-book"></i><span>Books</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="container py-4">
+      <div class="service-grid">
+        <div><i class="bi bi-shield-check"></i><span><strong>100% Authentic</strong><small>Verified products</small></span></div>
+        <div><i class="bi bi-arrow-repeat"></i><span><strong>7-Day Return</strong><small>Easy return policy</small></span></div>
+        <div><i class="bi bi-truck"></i><span><strong>Nationwide Delivery</strong><small>64 districts covered</small></span></div>
+        <div><i class="bi bi-headset"></i><span><strong>Customer Support</strong><small>9 AM–11 PM daily</small></span></div>
+      </div>
+    </section>
+
+    <section class="container py-4" id="products">
+      <div class="section-heading d-flex justify-content-between align-items-end mb-4">
+        <div><span class="eyebrow text-brand">TRENDING NOW</span><h2 class="fw-bold mb-0">Popular Products</h2></div>
+        <select id="sortSelect" class="form-select w-auto"><option value="featured">Featured</option><option value="price-low">Price: Low to High</option><option value="price-high">Price: High to Low</option><option value="rating">Top Rated</option></select>
+      </div>
+      <div class="row g-4" id="productGrid"></div>
+      <div id="emptyState" class="text-center py-5 d-none"><i class="bi bi-search fs-1"></i><h4 class="mt-3">No products found</h4><p class="text-secondary">Try another keyword or category.</p></div>
+    </section>
+
+    <section class="newsletter-section mt-5 py-5">
+      <div class="container">
+        <div class="newsletter-card rounded-4 p-4 p-md-5 text-center">
+          <span class="eyebrow">GET ৳200 OFF</span><h2 class="fw-bold">Join the Noksha community</h2><p>Subscribe for exclusive deals, new arrivals and special campaign updates.</p>
+          <form id="newsletterForm" class="d-flex flex-column flex-sm-row gap-2 mx-auto"><input id="newsletterEmail" type="email" class="form-control form-control-lg" placeholder="Enter your email" required><button class="btn btn-dark btn-lg" type="submit">Subscribe</button></form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer py-5">
+    <div class="container"><div class="row g-4"><div class="col-lg-4"><a class="navbar-brand fw-bold fs-3" href="index.html"><span>Nok</span>sha</a><p class="text-secondary mt-3">A modern ecommerce demo designed for customers across Bangladesh.</p><div class="d-flex gap-2"><a class="social-btn" href="#"><i class="bi bi-facebook"></i></a><a class="social-btn" href="#"><i class="bi bi-instagram"></i></a><a class="social-btn" href="#"><i class="bi bi-youtube"></i></a></div></div><div class="col-6 col-lg-2"><h6>Shop</h6><a href="#products">Electronics</a><a href="#products">Fashion</a><a href="#products">Grocery</a></div><div class="col-6 col-lg-2"><h6>Support</h6><a href="#">Help Center</a><a href="#">Returns</a><a href="#">Contact</a></div><div class="col-lg-4"><h6>Payment Methods</h6><div class="payment-methods"><span>bKash</span><span>Nagad</span><span>Manual Pay</span><span>COD</span></div><p class="small text-secondary mt-3">Delivery available throughout Bangladesh.</p></div></div><hr class="my-4"><div class="d-flex flex-wrap justify-content-between small text-secondary"><span>© 2026 Noksha Demo. All rights reserved.</span><span>Built with HTML, CSS, Bootstrap & JavaScript</span></div></div>
+  </footer>
+
+  <div class="offcanvas offcanvas-end" tabindex="-1" id="cartCanvas"><div class="offcanvas-header"><h5 class="offcanvas-title">Your Cart</h5><button class="btn-close" data-bs-dismiss="offcanvas"></button></div><div class="offcanvas-body d-flex flex-column"><div id="cartItems" class="flex-grow-1"></div><div class="cart-summary border-top pt-3"><div class="d-flex justify-content-between mb-3"><strong>Subtotal</strong><strong id="cartSubtotal">৳0</strong></div><a id="checkoutBtn" href="checkout.html" class="btn btn-brand w-100 btn-lg">Proceed to Checkout</a></div></div></div>
+  <div class="offcanvas offcanvas-end" tabindex="-1" id="wishlistCanvas"><div class="offcanvas-header"><h5 class="offcanvas-title">Wishlist</h5><button class="btn-close" data-bs-dismiss="offcanvas"></button></div><div class="offcanvas-body"><div id="wishlistItems"></div></div></div>
+
+  <div class="modal fade" id="loginModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 rounded-4"><div class="modal-header border-0"><h5 class="modal-title">Welcome back</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body pt-0"><form id="loginForm"><label class="form-label">Mobile number or email</label><input class="form-control mb-3" required placeholder="01XXXXXXXXX"><label class="form-label">Password</label><input type="password" class="form-control mb-3" required placeholder="••••••••"><button class="btn btn-brand w-100" type="submit">Sign in</button><div class="text-center my-3 text-secondary">or</div><button class="btn btn-outline-dark w-100" type="button"><i class="bi bi-google me-2"></i>Continue with Google</button></form></div></div></div></div>
+  <div class="modal fade" id="orderTrackModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 rounded-4"><div class="modal-header border-0"><h5 class="modal-title">Track order</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><form id="quickTrackForm" class="modal-body pt-0"><label class="form-label" for="quickTrackInput">Order number</label><input id="quickTrackInput" class="form-control form-control-lg mb-3" placeholder="BC-2026-123456" required><button class="btn btn-brand w-100">Track order</button></form></div></div></div>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3"><div id="liveToast" class="toast" role="alert"><div class="toast-header"><strong class="me-auto">Noksha</strong><button class="btn-close" data-bs-dismiss="toast"></button></div><div class="toast-body" id="toastMessage">Done!</div></div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

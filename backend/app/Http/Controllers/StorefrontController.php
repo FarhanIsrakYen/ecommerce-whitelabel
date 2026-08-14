@@ -20,30 +20,40 @@ class StorefrontController extends Controller
             'icon' => $category['icon'] ?? 'bi-tags',
         ])->values();
 
+        $settings = $seller->store_settings ?: [];
+        $globalDiscount = $settings['product_discount'] ?? null;
         $products = $seller->products()
             ->where('active', true)
             ->latest()
             ->get()
-            ->map(fn (Product $product) => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
-                'description' => $product->description,
-                'category' => $product->category_slug ?: 'all',
-                'category_slug' => $product->category_slug,
-                'price' => $product->price,
-                'oldPrice' => $product->compare_at_price,
-                'compare_at_price' => $product->compare_at_price,
-                'stock' => $product->stock,
-                'sku' => $product->sku,
-                'image' => $product->image_url,
-                'image_url' => $product->image_url,
-                'rating' => 4.8,
-                'discount' => $product->compare_at_price && $product->compare_at_price > $product->price
-                    ? round((($product->compare_at_price - $product->price) / $product->compare_at_price) * 100)
-                    : 0,
-                'images' => array_values(array_filter([$product->image_url])),
-            ]);
+            ->map(function (Product $product) use ($globalDiscount) {
+                $price = $product->effectivePrice($globalDiscount);
+                $compareAtPrice = $product->effectiveCompareAtPrice($globalDiscount);
+
+                return [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'slug' => $product->slug,
+                    'description' => $product->description,
+                    'category' => $product->category_slug ?: 'all',
+                    'category_slug' => $product->category_slug,
+                    'price' => $price,
+                    'oldPrice' => $compareAtPrice,
+                    'old_price' => $compareAtPrice,
+                    'compare_at_price' => $compareAtPrice,
+                    'base_price' => $product->price,
+                    'discount_type' => $product->discount_type,
+                    'discount_value' => $product->discount_value,
+                    'stock' => $product->stock,
+                    'sku' => $product->sku,
+                    'image' => $product->image_url,
+                    'image_url' => $product->image_url,
+                    'rating' => 4.8,
+                    'created_at' => $product->created_at,
+                    'discount' => $product->effectiveDiscountPercent($globalDiscount),
+                    'images' => array_values(array_filter([$product->image_url])),
+                ];
+            });
 
         return response()->json([
             'store' => [
@@ -54,7 +64,7 @@ class StorefrontController extends Controller
                 'logo_url' => $seller->logo_url,
                 'banner_url' => $seller->banner_url,
                 'categories' => $categories,
-                'settings' => $seller->store_settings ?: [],
+                'settings' => $settings,
             ],
             'products' => $products,
         ]);

@@ -101,6 +101,9 @@ class SellerOrderController extends Controller
             $subtotal = 0;
             $items = [];
 
+            $storeSettings = $seller->store_settings ?: [];
+            $globalDiscount = $storeSettings['product_discount'] ?? null;
+
             foreach ($data['items'] as $item) {
                 $product = Product::query()
                     ->where('seller_id', $seller->id)
@@ -112,7 +115,8 @@ class SellerOrderController extends Controller
                     abort(422, "{$product->name} does not have enough stock.");
                 }
 
-                $lineTotal = $product->price * $item['quantity'];
+                $unitPrice = $product->effectivePrice($globalDiscount);
+                $lineTotal = $unitPrice * $item['quantity'];
                 $subtotal += $lineTotal;
                 $product->decrement('stock', $item['quantity']);
 
@@ -121,7 +125,7 @@ class SellerOrderController extends Controller
                     'product_name' => $product->name,
                     'sku' => $product->sku,
                     'quantity' => $item['quantity'],
-                    'unit_price' => $product->price,
+                    'unit_price' => $unitPrice,
                     'line_total' => $lineTotal,
                 ];
             }

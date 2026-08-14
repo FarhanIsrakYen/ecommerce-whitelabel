@@ -109,14 +109,40 @@ class SellerStoreController extends Controller
         return response()->json($seller->store_settings ?: []);
     }
 
-    public function updateContentSettings(Request $request, SellerContextService $context): JsonResponse
+    public function updateContentSettings(Request $request, SellerContextService $context, CloudflareImagesService $cloudflare): JsonResponse
     {
         $seller = $context->sellerFromRequest($request);
         $data = $request->validate([
             'settings' => ['required', 'array'],
         ]);
 
-        $seller->update(['store_settings' => $data['settings']]);
+        $settings = $data['settings'];
+        $settings['sliders'] = collect($settings['sliders'] ?? [])->map(function (array $slide) use ($cloudflare) {
+            $imageUrl = $slide['image_url'] ?? null;
+
+            if (!empty($slide['imageData'])) {
+                $imageUrl = $cloudflare->uploadDataUrl($slide['imageData'], $slide['imageName'] ?? 'slider.png')['url'];
+            }
+
+            return [
+                'kicker' => $slide['kicker'] ?? '',
+                'headline' => $slide['headline'] ?? '',
+                'description' => $slide['description'] ?? '',
+                'button_text' => $slide['button_text'] ?? 'Shop now',
+                'button_url' => $slide['button_url'] ?? 'shop.html',
+                'image_url' => $imageUrl,
+            ];
+        })->values()->all();
+
+        $settings['hero'] = [
+            'kicker' => $settings['hero']['kicker'] ?? '',
+            'headline' => $settings['hero']['headline'] ?? '',
+            'description' => $settings['hero']['description'] ?? '',
+            'button_text' => $settings['hero']['button_text'] ?? 'Shop now',
+            'button_url' => $settings['hero']['button_url'] ?? 'shop.html',
+        ];
+
+        $seller->update(['store_settings' => $settings]);
 
         return response()->json($seller->store_settings ?: []);
     }
@@ -175,6 +201,8 @@ class SellerStoreController extends Controller
             'category_slug' => ['nullable', 'string', 'max:100', 'alpha_dash'],
             'price' => ['required', 'numeric', 'min:0'],
             'compare_at_price' => ['nullable', 'numeric', 'min:0'],
+            'discount_type' => ['nullable', Rule::in(['none', 'percentage', 'amount'])],
+            'discount_value' => ['nullable', 'numeric', 'min:0'],
             'sku' => ['nullable', 'string', 'max:120'],
             'stock' => ['required', 'integer', 'min:0'],
             'image_url' => ['nullable', 'url', 'max:500'],
@@ -188,6 +216,10 @@ class SellerStoreController extends Controller
         }
 
         unset($data['imageData'], $data['imageName']);
+        $data['discount_type'] = $data['discount_type'] ?? 'none';
+        $data['discount_value'] = $data['discount_type'] === 'percentage'
+            ? min((float) ($data['discount_value'] ?? 0), 100)
+            : (float) ($data['discount_value'] ?? 0);
 
         return $data;
     }
